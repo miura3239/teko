@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>てこのつり合い大実験！3D実験用てこラボ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: M PLUS Rounded 1c -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      background-color: #e0f2fe;
+      color: #1e293b;
+    }
+    ruby {
+      ruby-align: center;
+    }
+    rt {
+      font-size: 0.58em;
+      font-weight: 500;
+      color: inherit;
+      opacity: 0.9;
+      letter-spacing: 0;
+    }
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(241, 245, 249, 0.8);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* 3Dキャンバスエリア */
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+
+    /* 水平達成バッジアニメーション */
+    @keyframes popBounce {
+      0% { transform: translate(-50%, -20px) scale(0.8); opacity: 0; }
+      60% { transform: translate(-50%, 4px) scale(1.06); opacity: 1; }
+      100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+    .balance-banner-show {
+      animation: popBounce 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* スロットボタンの選択リング */
+    .slot-btn.active {
+      ring: 3px;
+      box-shadow: 0 0 0 3px #f59e0b, 0 4px 6px -1px rgba(0, 0, 0, 0.15);
+      transform: translateY(-2px);
+    }
+
+    /* おもりボタンの立体感 */
+    .weight-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .weight-btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-sky-50">
+
+  <!-- ==================== ヘッダー ==================== -->
+  <header class="flex-none bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 text-white px-3 py-2 shadow-md z-20 flex flex-wrap items-center justify-between gap-2">
+    <!-- タイトル -->
+    <div class="flex items-center gap-2">
+      <div class="bg-white/20 p-1.5 rounded-xl flex items-center justify-center shadow-inner">
+        <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18"/>
+          <path d="M3 8l18-2"/>
+          <path d="M8 21h8"/>
+          <circle cx="5" cy="11" r="2" fill="currentColor"/>
+          <circle cx="19" cy="9" r="2" fill="currentColor"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg md:text-xl font-extrabold tracking-wide leading-tight drop-shadow-sm">
+          てこのつり<ruby>合<rt>あ</rt></ruby>い<ruby>大実験<rt>だいじっけん</rt></ruby>！3D<ruby>実験用<rt>じっけんよう</rt></ruby>てこラボ
+        </h1>
+      </div>
+    </div>
+
+    <!-- カメラ視点プリセット＆ツールボタン -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex items-center bg-blue-800/50 p-1 rounded-xl border border-white/20 gap-1 overflow-x-auto max-w-full">
+        <button onclick="setCameraPreset('default')" id="cam-default" class="cam-btn bg-white text-blue-700 font-bold text-xs px-2.5 py-1.5 rounded-lg shadow-sm transition whitespace-nowrap">
+          <ruby>全体<rt>ぜんたい</rt></ruby>3D<ruby>斜<rt>なな</rt></ruby>め
+        </button>
+        <button onclick="setCameraPreset('front')" id="cam-front" class="cam-btn text-white hover:bg-white/20 font-bold text-xs px-2.5 py-1.5 rounded-lg transition whitespace-nowrap">
+          <ruby>正面<rt>しょうめん</rt></ruby>・<ruby>水平確認<rt>すいへいかくにん</rt></ruby>
+        </button>
+        <button onclick="setCameraPreset('fulcrum')" id="cam-fulcrum" class="cam-btn text-white hover:bg-white/20 font-bold text-xs px-2.5 py-1.5 rounded-lg transition whitespace-nowrap">
+          <ruby>支点<rt>してん</rt></ruby>・<ruby>力<rt>ちから</rt></ruby>の<ruby>矢印<rt>やじるし</rt></ruby>
+        </button>
+        <button onclick="setCameraPreset('weights')" id="cam-weights" class="cam-btn text-white hover:bg-white/20 font-bold text-xs px-2.5 py-1.5 rounded-lg transition whitespace-nowrap">
+          おもり<ruby>連結<rt>れんけつ</rt></ruby>ズーム
+        </button>
+      </div>
+
+      <!-- まとめボタン -->
+      <button onclick="openSummaryModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-xl shadow-md border-b-2 border-amber-600 active:translate-y-0.5 transition flex items-center gap-1">
+        <span>💡</span>
+        <span>まとめ</span>
+      </button>
+
+      <!-- 音声ON/OFFボタン -->
+      <button onclick="toggleSound()" id="sound-btn" class="bg-white/20 hover:bg-white/30 text-white font-bold text-xs px-2.5 py-1.5 rounded-xl border border-white/30 transition flex items-center gap-1" title="効果音の切り替え">
+        <span id="sound-icon">🔊</span>
+        <span class="hidden sm:inline"><ruby>音<rt>おと</rt></ruby>ON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== メインコンテンツ ==================== -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+    <!-- 左側：3Dビューポート -->
+    <div class="flex-1 relative min-h-[42vh] lg:h-full bg-gradient-to-b from-sky-100 to-sky-200 overflow-hidden">
+      <div id="canvas-container"></div>
+
+      <!-- 水平つり合い達成バナー（3D画面上部中央） -->
+      <div id="balance-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+        <div class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-5 py-2 rounded-full shadow-lg border-2 border-white flex items-center gap-2">
+          <span class="text-xl animate-bounce">✨</span>
+          <span class="font-extrabold text-sm sm:text-base tracking-wide">
+            カチッ！<ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>った！
+          </span>
+          <span class="text-xl animate-bounce">✨</span>
+        </div>
+      </div>
+
+      <!-- ミステリークイズ進行中バナー（3D画面上部） -->
+      <div id="quiz-banner" class="hidden absolute top-3 left-3 right-3 sm:right-auto sm:max-w-md z-10 bg-purple-900/90 backdrop-blur-md text-white p-3 rounded-2xl shadow-xl border-2 border-purple-400">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-1.5">
+            <span class="bg-amber-400 text-purple-950 font-extrabold text-xs px-2 py-0.5 rounded-full">
+              クイズ<ruby>挑戦中<rt>ちょうせんちゅう</rt></ruby>
+            </span>
+            <span class="text-xs font-bold text-purple-200">
+              <ruby>連続正解<rt>れんぞくせいかい</rt></ruby>: <span id="quiz-streak" class="text-amber-300 font-extrabold text-sm">0</span><ruby>問<rt>もん</rt></ruby>
+            </span>
+          </div>
+          <button onclick="exitQuizMode()" class="text-xs bg-white/15 hover:bg-white/25 px-2 py-0.5 rounded-lg text-purple-100">
+            やめる
+          </button>
+        </div>
+        <p class="text-xs sm:text-sm leading-snug mb-2">
+          「？」ボックスと<ruby>反対側<rt>はんたいがわ</rt></ruby>におもりを<ruby>掛<rt>か</rt></ruby>けて、<ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>わせよう！
+        </p>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <label class="text-xs font-bold text-purple-200">「？」の<ruby>重<rt>おも</rt></ruby>さは？</label>
+          <select id="quiz-answer-select" class="bg-white text-slate-900 font-extrabold text-sm rounded-lg px-2 py-1 border-2 border-purple-300 focus:outline-none">
+            <option value="">えらぶ</option>
+            <option value="10">10 g</option>
+            <option value="20">20 g</option>
+            <option value="30">30 g</option>
+            <option value="40">40 g</option>
+            <option value="50">50 g</option>
+            <option value="60">60 g</option>
+            <option value="70">70 g</option>
+            <option value="80">80 g</option>
+            <option value="90">90 g</option>
+            <option value="100">100 g</option>
+            <option value="120">120 g</option>
+          </select>
+          <button onclick="checkQuizAnswer()" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-xs sm:text-sm px-3 py-1 rounded-lg shadow border-b-2 border-amber-600 active:translate-y-0.5 transition">
+            <ruby>答<rt>こた</rt></ruby>え<ruby>合<rt>あ</rt></ruby>わせ！
+          </button>
+        </div>
+      </div>
+
+      <!-- 操作ヒントオーバーレイ（左下） -->
+      <div class="absolute bottom-2 left-2 z-10 bg-white/80 backdrop-blur-sm px-3 py-1.5 rounded-xl shadow text-[11px] sm:text-xs text-slate-700 border border-slate-200/80 pointer-events-none">
+        <span class="font-bold text-sky-700">👆 <ruby>操作<rt>そうさ</rt></ruby>ヒント：</span>
+        うでの<ruby>目盛<rt>めも</rt></ruby>りをタップで<ruby>選択<rt>せんたく</rt></ruby> ／ ドラッグで<ruby>視点回転<rt>してんかいてん</rt></ruby> ／ ピンチ・ホイールでズーム
+      </div>
+
+      <!-- 3D空間上のばねばかり・支点力バッジ（右下） -->
+      <div id="fulcrum-floating-card" class="absolute bottom-2 right-2 z-10 bg-rose-600/95 text-white px-3 py-2 rounded-2xl shadow-lg border-2 border-rose-200 backdrop-blur-sm transition-all">
+        <div class="text-[11px] font-bold text-rose-100 flex items-center gap-1">
+          <span>⬆️</span>
+          <span><ruby>支点<rt>してん</rt></ruby>を<ruby>押<rt>お</rt></ruby>し<ruby>上<rt>あ</rt></ruby>げる<ruby>力<rt>ちから</rt></ruby>（<ruby>合計<rt>ごうけい</rt></ruby>）</span>
+        </div>
+        <div class="flex items-baseline gap-1.5">
+          <span id="floating-total-weight" class="text-xl sm:text-2xl font-extrabold tracking-tight">0</span>
+          <span class="text-xs font-bold">g</span>
+          <span id="floating-weight-breakdown" class="text-[11px] text-rose-100 ml-1">(<ruby>左<rt>ひだり</rt></ruby>0g + <ruby>右<rt>みぎ</rt></ruby>0g)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側：データ分析＆実験記録パネル -->
+    <aside class="w-full lg:w-[370px] xl:w-[400px] flex-none bg-white/95 border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col max-h-[34vh] lg:max-h-full overflow-y-auto z-10 shadow-inner">
+      <div class="p-3 space-y-3">
+
+        <!-- 1. 左右の「きょり × 重さ」計算パネル -->
+        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs sm:text-sm font-extrabold text-slate-700 flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+              <span><ruby>左右<rt>さゆう</rt></ruby>の「きょり × <ruby>重<rt>おも</rt></ruby>さ」の<ruby>計算<rt>けいさん</rt></ruby></span>
+            </h2>
+            <span id="balance-status-pill" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
+              おもりなし
+            </span>
+          </div>
+
+          <div id="calc-panel-content" class="grid grid-cols-2 gap-2">
+            <!-- 左側カード -->
+            <div class="bg-blue-50/90 border-2 border-blue-200 rounded-xl p-2.5 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-blue-800 bg-blue-200/70 px-2 py-0.5 rounded-md">
+                  ◀ <ruby>左<rt>ひだり</rt></ruby>のうで
+                </span>
+                <span class="text-[11px] font-bold text-blue-600">
+                  <ruby>重<rt>おも</rt></ruby>さ: <span id="left-weight-sum">0</span>g
+                </span>
+              </div>
+              <div id="left-formula" class="text-xs text-slate-700 font-bold my-1.5 min-h-[2.2em] flex items-center leading-tight">
+                おもりがありません
+              </div>
+              <div class="border-t border-blue-200 pt-1 flex items-baseline justify-between">
+                <span class="text-[11px] font-bold text-blue-700"><ruby>合計<rt>ごうけい</rt></ruby>の<ruby>積<rt>せき</rt></ruby></span>
+                <span id="left-moment" class="text-xl font-extrabold text-blue-700">0</span>
+              </div>
+            </div>
+
+            <!-- 右側カード -->
+            <div class="bg-orange-50/90 border-2 border-orange-200 rounded-xl p-2.5 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-orange-800 bg-orange-200/70 px-2 py-0.5 rounded-md">
+                  <ruby>右<rt>みぎ</rt></ruby>のうで ▶
+                </span>
+                <span class="text-[11px] font-bold text-orange-600">
+                  <ruby>重<rt>おも</rt></ruby>さ: <span id="right-weight-sum">0</span>g
+                </span>
+              </div>
+              <div id="right-formula" class="text-xs text-slate-700 font-bold my-1.5 min-h-[2.2em] flex items-center leading-tight">
+                おもりがありません
+              </div>
+              <div class="border-t border-orange-200 pt-1 flex items-baseline justify-between">
+                <span class="text-[11px] font-bold text-orange-700"><ruby>合計<rt>ごうけい</rt></ruby>の<ruby>積<rt>せき</rt></ruby></span>
+                <span id="right-moment" class="text-xl font-extrabold text-orange-700">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 計算非表示時のメッセージ -->
+          <div id="calc-hidden-notice" class="hidden text-center py-4 bg-slate-100 rounded-xl border border-dashed border-slate-300 text-xs font-bold text-slate-500">
+            🙈 <ruby>計算<rt>けいさん</rt></ruby>の<ruby>数字<rt>すうじ</rt></ruby>はかくれています（<ruby>自分<rt>じぶん</rt></ruby>で<ruby>計算<rt>けいさん</rt></ruby>してみよう！）
+          </div>
+        </div>
+
+        <!-- 2. 支点にかかる上向きの力メーター -->
+        <div class="bg-rose-50/70 rounded-2xl p-3 border border-rose-200 shadow-sm">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-xs sm:text-sm font-extrabold text-rose-900 flex items-center gap-1.5">
+              <span>⚖️</span>
+              <span><ruby>支点<rt>してん</rt></ruby>にかかる<ruby>上向<rt>うわむ</rt></ruby>きの<ruby>力<rt>ちから</rt></ruby></span>
+            </h2>
+            <span class="text-xs font-extrabold text-rose-700">
+              <span id="panel-total-weight" class="text-lg">0</span> g
+            </span>
+          </div>
+          <!-- ばねばかり風ゲージ -->
+          <div class="w-full h-3.5 bg-rose-200/80 rounded-full overflow-hidden p-0.5 shadow-inner">
+            <div id="fulcrum-meter-bar" class="h-full bg-gradient-to-r from-rose-500 to-red-600 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <p class="text-[11px] text-rose-800 mt-1 font-medium">
+            <ruby>左<rt>ひだり</rt></ruby>のおもり(<span id="meter-left-g" class="font-bold">0</span>g) ＋ <ruby>右<rt>みぎ</rt></ruby>のおもり(<span id="meter-right-g" class="font-bold">0</span>g) ＝ <span class="font-bold underline"><ruby>全部<rt>ぜんぶ</rt></ruby>の<ruby>重<rt>おも</rt></ruby>さ</span>
+          </p>
+        </div>
+
+        <!-- 3. 実験記録ノート -->
+        <div class="bg-amber-50/60 rounded-2xl p-3 border border-amber-200/90 shadow-sm flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs sm:text-sm font-extrabold text-amber-900 flex items-center gap-1.5">
+              <span>📓</span>
+              <span>つり<ruby>合<rt>あ</rt></ruby>い<ruby>実験記録<rt>じっけんきろく</rt></ruby></span>
+            </h2>
+            <div class="flex items-center gap-1">
+              <button onclick="recordCurrentExperiment(true)" id="manual-record-btn" class="text-[11px] bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold px-2 py-1 rounded-lg shadow-sm transition">
+                ＋<ruby>記録<rt>きろく</rt></ruby>する
+              </button>
+              <button onclick="clearRecords()" class="text-[11px] bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-2 py-1 rounded-lg transition">
+                クリア
+              </button>
+            </div>
+          </div>
+          <div id="record-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs">
+            <div class="text-center text-slate-400 py-3 font-medium">
+              <ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>うと<ruby>自動<rt>じどう</rt></ruby>で<ruby>記録<rt>きろく</rt></ruby>されるよ！
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== 下部コントロールパネル ==================== -->
+  <footer class="flex-none bg-white border-t-2 border-slate-200 px-2.5 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] z-20">
+    <div class="max-w-7xl mx-auto flex flex-col gap-2">
+
+      <!-- 上段：掛けたい場所スロット（左6〜1 / 支点 / 右1〜6） -->
+      <div class="flex items-center gap-1 overflow-x-auto pb-1">
+        <span class="text-[11px] sm:text-xs font-extrabold text-slate-600 whitespace-nowrap mr-1">
+          ①<ruby>場所<rt>ばしょ</rt></ruby>をえらぶ：
+        </span>
+        <div id="slot-buttons-container" class="flex items-center gap-1 flex-1 min-w-[540px]">
+          <!-- JSで左6〜1, 支点0, 右1〜6を動的生成 -->
+        </div>
+      </div>
+
+      <!-- 下段：おもりの操作ボタン ＆ 表示トグル・モードボタン -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- おもり追加・削除 -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] sm:text-xs font-extrabold text-slate-600 whitespace-nowrap">
+            ②おもりを<ruby>掛<rt>か</rt></ruby>ける：
+          </span>
+          <button onclick="addWeightToSelected(10)" class="weight-btn bg-gradient-to-b from-slate-200 to-slate-300 hover:from-slate-100 hover:to-slate-200 text-slate-800 font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-xl border-b-2 border-slate-400 shadow-sm flex items-center gap-1">
+            <span class="w-3 h-3 rounded-full bg-slate-500 inline-block"></span>
+            <span>＋10g</span>
+          </button>
+          <button onclick="addWeightToSelected(20)" class="weight-btn bg-gradient-to-b from-amber-200 to-amber-300 hover:from-amber-100 hover:to-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-xl border-b-2 border-amber-500 shadow-sm flex items-center gap-1">
+            <span class="w-3.5 h-3.5 rounded-full bg-amber-600 inline-block"></span>
+            <span>＋20g</span>
+          </button>
+          <button onclick="addWeightToSelected(30)" class="weight-btn bg-gradient-to-b from-orange-300 to-orange-400 hover:from-orange-200 hover:to-orange-300 text-orange-950 font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-xl border-b-2 border-orange-600 shadow-sm flex items-center gap-1">
+            <span class="w-4 h-4 rounded-full bg-orange-700 inline-block"></span>
+            <span>＋30g</span>
+          </button>
+          <button onclick="removeWeightFromSelected()" class="weight-btn bg-rose-100 hover:bg-rose-200 text-rose-800 font-extrabold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl border-b-2 border-rose-300 shadow-sm">
+            1つはずす
+          </button>
+        </div>
+
+        <!-- 表示トグル＆クイズ＆リセット -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="toggleCalcDisplay()" id="toggle-calc-btn" class="bg-sky-100 text-sky-800 border border-sky-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl transition flex items-center gap-1">
+            <span id="calc-eye-icon">👁️</span>
+            <span><ruby>計算<rt>けいさん</rt></ruby>の<ruby>数字<rt>すうじ</rt></ruby>: ON</span>
+          </button>
+
+          <button onclick="toggleForceArrows()" id="toggle-arrows-btn" class="bg-indigo-100 text-indigo-800 border border-indigo-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl transition flex items-center gap-1">
+            <span>⬆️⬇️</span>
+            <span><ruby>力<rt>ちから</rt></ruby>の<ruby>矢印<rt>やじるし</rt></ruby>: ON</span>
+          </button>
+
+          <button onclick="startQuizMode()" class="bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white font-extrabold text-xs px-3 py-1.5 rounded-xl shadow border-b-2 border-purple-800 active:translate-y-0.5 transition flex items-center gap-1">
+            <span>❓</span>
+            <span>ミステリークイズに<ruby>挑戦<rt>ちょうせん</rt></ruby></span>
+          </button>
+
+          <button onclick="resetAllWeights()" class="bg-slate-600 hover:bg-slate-500 text-white font-extrabold text-xs px-3 py-1.5 rounded-xl shadow border-b-2 border-slate-800 active:translate-y-0.5 transition">
+            ぜんぶはずす
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- ==================== トースト通知（alert代わり） ==================== -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-11/12 max-w-md"></div>
+
+  <!-- ==================== 「まとめ」モーダル ==================== -->
+  <div id="summary-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border-4 border-amber-400 relative max-h-[90vh] overflow-y-auto">
+      <button onclick="closeSummaryModal()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold flex items-center justify-center text-lg">
+        ✕
+      </button>
+      <div class="flex items-center gap-2 mb-3">
+        <span class="text-3xl">🎓</span>
+        <h2 class="text-lg sm:text-xl font-extrabold text-slate-800">
+          てこのつり<ruby>合<rt>あ</rt></ruby>いの「きまり」まとめ
+        </h2>
+      </div>
+
+      <div class="space-y-3 text-sm sm:text-base text-slate-700">
+        <!-- ルール1 -->
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5">
+          <h3 class="font-extrabold text-sky-900 text-base mb-1 flex items-center gap-1.5">
+            <span class="bg-sky-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">1</span>
+            <span>てこが<ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>うきまり</span>
+          </h3>
+          <p class="leading-relaxed">
+            <ruby>左<rt>ひだり</rt></ruby>のうでと<ruby>右<rt>みぎ</rt></ruby>のうでの、
+            <span class="bg-amber-200/80 px-1.5 py-0.5 rounded font-extrabold text-slate-900">
+              「<ruby>支点<rt>してん</rt></ruby>からのきょり × おもりの<ruby>重<rt>おも</rt></ruby>さ」
+            </span>
+            が<ruby>同<rt>おな</rt></ruby>じになるとき、てこは<ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>います。
+          </p>
+          <div class="mt-2 bg-white rounded-xl p-2.5 border border-sky-200 text-xs sm:text-sm font-bold text-center text-slate-700">
+            <ruby>例<rt>れい</rt></ruby>：<ruby>左<rt>ひだり</rt></ruby>（きょり3 × 20g ＝ <span class="text-blue-600">60</span>） ＝ <ruby>右<rt>みぎ</rt></ruby>（きょり2 × 30g ＝ <span class="text-orange-600">60</span>）
+          </div>
+        </div>
+
+        <!-- ルール2 -->
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3.5">
+          <h3 class="font-extrabold text-emerald-900 text-base mb-1 flex items-center gap-1.5">
+            <span class="bg-emerald-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">2</span>
+            <span>いくつもの場所におもりを掛けたとき</span>
+          </h3>
+          <p class="leading-relaxed">
+            それぞれの<ruby>場所<rt>ばしょ</rt></ruby>の「きょり × <ruby>重<rt>おも</rt></ruby>さ」を<strong>たし<ruby>算<rt>ざん</rt></ruby>した<ruby>合計<rt>ごうけい</rt></ruby></strong>が、<ruby>左<rt>ひだり</rt></ruby>と<ruby>右<rt>みぎ</rt></ruby>で<ruby>同<rt>おな</rt></ruby>じならつり<ruby>合<rt>あ</rt></ruby>います！
+          </p>
+        </div>
+
+        <!-- ルール3 -->
+        <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-3.5">
+          <h3 class="font-extrabold text-rose-900 text-base mb-1 flex items-center gap-1.5">
+            <span class="bg-rose-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">3</span>
+            <span><ruby>支点<rt>してん</rt></ruby>にかかる<ruby>上向<rt>うわむ</rt></ruby>きの<ruby>力<rt>ちから</rt></ruby></span>
+          </h3>
+          <p class="leading-relaxed">
+            <ruby>支点<rt>してん</rt></ruby>には、<ruby>左<rt>ひだり</rt></ruby>と<ruby>右<rt>みぎ</rt></ruby>に<ruby>掛<rt>か</rt></ruby>けた
+            <span class="bg-rose-200/80 px-1.5 py-0.5 rounded font-extrabold text-rose-950">
+              すべてのおもりの<ruby>重<rt>おも</rt></ruby>さの<ruby>合計<rt>ごうけい</rt></ruby>
+            </span>
+            がかかります（<ruby>支点<rt>してん</rt></ruby>がそれだけの<ruby>力<rt>ちから</rt></ruby>で<ruby>上<rt>うえ</rt></ruby>に<ruby>支<rt>ささ</rt></ruby>えています）。
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-5 text-center">
+        <button onclick="closeSummaryModal()" class="bg-sky-600 hover:bg-sky-500 text-white font-extrabold px-6 py-2.5 rounded-2xl shadow-md border-b-4 border-sky-800 active:translate-y-0.5 transition">
+          わかった！<ruby>実験<rt>じっけん</rt></ruby>をつづける
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== クイズ結果モーダル ==================== -->
+  <div id="quiz-result-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border-4 border-purple-400 text-center">
+      <div id="quiz-result-icon" class="text-5xl mb-2">🎉</div>
+      <h3 id="quiz-result-title" class="text-xl font-extrabold text-slate-800 mb-2">せいかい！</h3>
+      <p id="quiz-result-desc" class="text-sm text-slate-700 leading-relaxed mb-4 bg-purple-50 p-3 rounded-2xl border border-purple-200"></p>
+      <div class="flex items-center justify-center gap-2">
+        <button onclick="closeQuizResultModal(false)" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold px-4 py-2 rounded-xl transition">
+          とじる
+        </button>
+        <button onclick="closeQuizResultModal(true)" class="bg-purple-600 hover:bg-purple-500 text-white font-extrabold px-5 py-2 rounded-xl shadow border-b-2 border-purple-800 transition">
+          <ruby>次<rt>つぎ</rt></ruby>の<ruby>問題<rt>もんだい</rt></ruby>へ！
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== メインJavaScript（Three.js & 物理・UIロジック） ==================== -->
+  <script>
+    // =========================================================================
+    // 1. グローバル状態管理
+    // =========================================================================
+    const MAX_STACK = 4; // 1つの目盛りに縦に連結できる最大個数
+    const SLOT_KEYS = [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6]; // マイナスが左、プラスが右
+    const SLOT_SPACING = 0.85; // 3D空間での1目盛りあたりの間隔
+
+    const state = {
+      // 各目盛りに掛かっているおもりの配列（例: weights[-3] = [{ weight: 20, isMystery: false }]）
+      weights: {},
+      selectedSlot: -3, // 初期選択スロット（左3）
+      showCalc: true,
+      showArrows: true,
+      soundEnabled: true,
+      // 物理シミュレーション状態
+      angle: 0,           // 現在のてこの傾き（ラジアン、正で左下がり・右上がり or 座標系に合わせて設定）
+      angularVelocity: 0, // 角速度
+      targetAngle: 0,     // 目標角度
+      isBalanced: false,  // 現在水平につり合っているか
+      wasBalancedStable: false, // チャイム・自動記録発火済みフラグ
+      lastRecordedSignature: '',
+      // クイズモード状態
+      quizActive: false,
+      quizMysteryWeight: 0,
+      quizMysterySlot: 0,
+      quizStreak: 0
+    };
+
+    SLOT_KEYS.forEach(k => { state.weights[k] = []; });
+
+    // =========================================================================
+    // 2. Web Audio API サウンド合成（外部ファイル不要）
+    // =========================================================================
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // 効果音：おもりを掛ける（金属のカチッ音）
+    function playAttachSound() {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.08);
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    // 効果音：おもりを外す
+    function playRemoveSound() {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.09);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    }
+
+    // 効果音：水平につり合った！（心地よい和音チャイム）
+    function playBalanceChime() {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.50]; // ド・ミ・ソ・高いド
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        const start = now + idx * 0.06;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.18, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.55);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.56);
+      });
+    }
+
+    // 効果音：クイズ不正解時のブザー風トーン
+    function playWrongSound() {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.linearRampToValueAtTime(130, now + 0.25);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.27);
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('sound-btn');
+      const icon = document.getElementById('sound-icon');
+      if (state.soundEnabled) {
+        icon.textContent = '🔊';
+        btn.innerHTML = `<span id="sound-icon">🔊</span><span class="hidden sm:inline"><ruby>音<rt>おと</rt></ruby>ON</span>`;
+        initAudio();
+      } else {
+        btn.innerHTML = `<span id="sound-icon">🔇</span><span class="hidden sm:inline"><ruby>音<rt>おと</rt></ruby>OFF</span>`;
+      }
+    }
+
+    // =========================================================================
+    // 3. トースト通知（alert()不使用）
+    // =========================================================================
+    function showToast(htmlMessage, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorClass =
+        type === 'warn' ? 'bg-amber-500 text-slate-950 border-amber-200' :
+        type === 'success' ? 'bg-emerald-600 text-white border-emerald-200' :
+        'bg-slate-800/95 text-white border-slate-600';
+      el.className = `${colorClass} px-4 py-2 rounded-2xl shadow-xl border-2 text-xs sm:text-sm font-extrabold text-center transition-all duration-300 transform translate-y-0 opacity-100`;
+      el.innerHTML = htmlMessage;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 4. Three.js シーン構築 & プロシージャルテクスチャ
+    // =========================================================================
+    let scene, camera, renderer, controls;
+    let leverGroup;       // 支点を中心に回転する「てこのうで＋水準器＋フック＋おもり」グループ
+    let levelNeedleMesh;  // 中央上部の水平確認用赤い針
+    let levelLampMesh;    // 水平時に緑に光るランプ
+    let fulcrumArrowGroup;// 支点を押し上げる赤い3D矢印
+    let downArrowsGroup;  // 各目盛りの下向き青い3D矢印コンテナ
+    let slotHookMeshes = {};   // レイキャスト＆ハイライト用の各目盛りフックリング
+    let slotHighlightMeshes = {}; // 選択中目盛りの光るリング
+    let weightMeshesBySlot = {};  // 各スロットにぶら下がるおもり3Dオブジェクト配列
+
+    const FULCRUM_Y = 3.6; // 支点の高さ
+
+    // Canvasプロシージャルテクスチャ：実験台の明るい木目
+    function createDeskTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#e7c697';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // 木目の縞模様
+      for (let y = 0; y < 512; y += 3) {
+        const wave = Math.sin(y * 0.04) * 8;
+        ctx.fillStyle = (y % 6 === 0) ? 'rgba(180, 125, 65, 0.14)' : 'rgba(255, 240, 215, 0.12)';
+        ctx.fillRect(0, y + wave * 0.2, 512, 2);
+      }
+      // 理科室実験台らしい方眼ライン（うっすら）
+      ctx.strokeStyle = 'rgba(130, 90, 50, 0.12)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 512; i += 64) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 3);
+      return tex;
+    }
+
+    // Canvasプロシージャルテクスチャ：てこのうでの目盛り（左6〜1・支点0・右1〜6）
+    function createLeverBeamTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2048;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      // 明るい白木＋アルミ縁取り風ベース
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#fef9c3');
+      grad.addColorStop(0.15, '#fef3c7');
+      grad.addColorStop(0.85, '#fde68a');
+      grad.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 2048, 256);
+
+      // 上下のメタリックライン
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(0, 0, 2048, 14);
+      ctx.fillRect(0, 242, 2048, 14);
+
+      // 左右の色分けTint（左は淡い青、右は淡いオレンジ）
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.10)';
+      ctx.fillRect(0, 14, 1024, 228);
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.10)';
+      ctx.fillRect(1024, 14, 1024, 228);
+
+      // バー全長 11.4 ユニットに対応させる（1目盛り = 0.85 ユニット）
+      const beamLength = 11.4;
+      const centerX = 1024;
+      const pxPerUnit = 2048 / beamLength;
+
+      // 中央支点 0 のライン
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(centerX - 5, 14, 10, 228);
+      ctx.fillStyle = '#b91c1c';
+      ctx.font = 'bold 54px "M PLUS Rounded 1c", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('0', centerX, 75);
+      ctx.font = 'bold 28px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillText('支点', centerX, 185);
+
+      // 左右 1〜6 の目盛り線と数字
+      for (let i = 1; i <= 6; i++) {
+        // 左側 (-i)
+        const lx = centerX - i * SLOT_SPACING * pxPerUnit;
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(lx - 4, 14, 8, 65);
+        ctx.fillRect(lx - 4, 177, 8, 65);
+        ctx.font = '900 78px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(String(i), lx, 128);
+
+        // 右側 (+i)
+        const rx = centerX + i * SLOT_SPACING * pxPerUnit;
+        ctx.fillStyle = '#c2410c';
+        ctx.fillRect(rx - 4, 14, 8, 65);
+        ctx.fillRect(rx - 4, 177, 8, 65);
+        ctx.font = '900 78px "M PLUS Rounded 1c", sans-serif';
+        ctx.fillText(String(i), rx, 128);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // Canvasプロシージャルテクスチャ：おもりの側面ラベル（10g / 20g / 30g / ?）
+    function createWeightLabelTexture(label, bgHex, textHex) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // 金属のハイライト帯
+      const grad = ctx.createLinearGradient(0, 0, 512, 0);
+      grad.addColorStop(0, 'rgba(255,255,255,0.05)');
+      grad.addColorStop(0.25, 'rgba(255,255,255,0.35)');
+      grad.addColorStop(0.5, 'rgba(255,255,255,0.05)');
+      grad.addColorStop(0.75, 'rgba(255,255,255,0.3)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.15)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // 上下の縁線
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(0, 0, 512, 16);
+      ctx.fillRect(0, 240, 512, 16);
+
+      // 表と裏の両面から読めるように2か所に文字を描画
+      ctx.fillStyle = textHex;
+      ctx.font = '900 92px "M PLUS Rounded 1c", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 128, 132);
+      ctx.fillText(label, 384, 132);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // Canvasプロシージャルテクスチャ：水準器（角度計）目盛り盤
+    function createProtractorTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 256, 128);
+
+      // 中央の水平ターゲット帯（緑）
+      ctx.fillStyle = '#bbf7d0';
+      ctx.fillRect(116, 0, 24, 128);
+
+      // 目盛り線
+      for (let i = -4; i <= 4; i++) {
+        const x = 128 + i * 24;
+        ctx.fillStyle = (i === 0) ? '#16a34a' : '#64748b';
+        ctx.fillRect(x - (i === 0 ? 3 : 1.5), 10, (i === 0 ? 6 : 3), i === 0 ? 50 : 30);
+      }
+      ctx.fillStyle = '#15803d';
+      ctx.font = 'bold 22px "M PLUS Rounded 1c", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('水平', 128, 95);
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function initThreeJS() {
+      const container = document.getElementById('canvas-container');
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight * 0.6;
+
+      // シーン
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xe0f2fe);
+      scene.fog = new THREE.Fog(0xe0f2fe, 22, 48);
+
+      // カメラ
+      camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+      camera.position.set(0, 5.2, 13.5);
+
+      // レンダラー
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(width, height);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      // OrbitControls
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 2.7, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.minDistance = 4.5;
+      controls.maxDistance = 24;
+      controls.maxPolarAngle = Math.PI * 0.48; // 実験台の下に潜り込まないように制限
+      controls.update();
+
+      // ライティング
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 0.72);
+      hemiLight.position.set(0, 15, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(6, 14, 9);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 32;
+      const d = 9;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      // 補助光（手前側から）
+      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.3);
+      fillLight.position.set(-6, 5, 8);
+      scene.add(fillLight);
+
+      // 実験台とスタンド・てこモデルの構築
+      buildLabEnvironment();
+      buildLeverModel();
+      buildForceArrows();
+
+      // クリック / タップでの3D目盛り選択イベント
+      setupRaycasterInteraction(container);
+
+      // ウィンドウリサイズ対応
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function buildLabEnvironment() {
+      // 理科室の実験台テーブル
+      const deskGeo = new THREE.BoxGeometry(22, 0.6, 12);
+      const deskMat = new THREE.MeshStandardMaterial({
+        map: createDeskTexture(),
+        roughness: 0.65,
+        metalness: 0.05
+      });
+      const desk = new THREE.Mesh(deskGeo, deskMat);
+      desk.position.set(0, -0.3, 0);
+      desk.receiveShadow = true;
+      scene.add(desk);
+
+      // 実験用てこスタンド：重い金属ベース台座
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        roughness: 0.4,
+        metalness: 0.7
+      });
+      const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.28, 2.4), baseMat);
+      baseMesh.position.set(0, 0.14, 0);
+      baseMesh.castShadow = true;
+      baseMesh.receiveShadow = true;
+      scene.add(baseMesh);
+
+      // 台座のゴム足（4隅）
+      const footMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+      [[-2.8, -1.0], [2.8, -1.0], [-2.8, 1.0], [2.8, 1.0]].forEach(([fx, fz]) => {
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.08, 16), footMat);
+        foot.position.set(fx, 0.04, fz);
+        scene.add(foot);
+      });
+
+      // 中央の金属支柱（背面に少しオフセットして配置し、うでと干渉しないようにする）
+      const chromeMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        roughness: 0.22,
+        metalness: 0.85
+      });
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, FULCRUM_Y + 0.5, 24), chromeMat);
+      pillar.position.set(0, (FULCRUM_Y + 0.5) / 2 + 0.2, -0.45);
+      pillar.castShadow = true;
+      scene.add(pillar);
+
+      // 支柱から手前に伸びる支点受けアーム＋三角支点（ナイフエッジ）
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.65), baseMat);
+      bracket.position.set(0, FULCRUM_Y - 0.18, -0.2);
+      bracket.castShadow = true;
+      scene.add(bracket);
+
+      // 三角プリズム支点（赤いアクセント）
+      const prismGeo = new THREE.ConeGeometry(0.24, 0.38, 3);
+      const prismMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.4 });
+      const prism = new THREE.Mesh(prismGeo, prismMat);
+      prism.rotation.x = Math.PI / 2;
+      prism.position.set(0, FULCRUM_Y - 0.12, 0);
+      scene.add(prism);
+
+      // 支柱上部の固定水準器（角度計）目盛りボード
+      const protractorBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(1.3, 0.65, 0.08),
+        new THREE.MeshStandardMaterial({ map: createProtractorTexture(), roughness: 0.4 })
+      );
+      protractorBoard.position.set(0, FULCRUM_Y + 0.72, -0.35);
+      scene.add(protractorBoard);
+
+      // 傾きすぎを防ぐ左右のストッパー支柱
+      const stopperMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.75 });
+      const bumperMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 });
+      [-2.3, 2.3].forEach(sx => {
+        const sRod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 16), stopperMat);
+        sRod.position.set(sx, 1.3, -0.22);
+        sRod.castShadow = true;
+        scene.add(sRod);
+
+        const bumper = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 16), bumperMat);
+        bumper.position.set(sx, 2.42, -0.22);
+        scene.add(bumper);
+      });
+    }
+
+    function buildLeverModel() {
+      leverGroup = new THREE.Group();
+      leverGroup.position.set(0, FULCRUM_Y, 0);
+      scene.add(leverGroup);
+
+      // てこのうで本体（目盛りテクスチャ付き立体バー）
+      const beamLength = 11.4;
+      const beamGeo = new THREE.BoxGeometry(beamLength, 0.36, 0.24);
+      const sideMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 });
+      const faceMat = new THREE.MeshStandardMaterial({
+        map: createLeverBeamTexture(),
+        roughness: 0.45,
+        metalness: 0.05
+      });
+      // BoxGeometry faces: +x, -x, +y, -y, +z(前面), -z(背面)
+      const beamMaterials = [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat];
+      const beamMesh = new THREE.Mesh(beamGeo, beamMaterials);
+      beamMesh.castShadow = true;
+      beamMesh.receiveShadow = true;
+      leverGroup.add(beamMesh);
+
+      // 中央支点の回転軸ピン
+      const axleMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.36, 20),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 })
+      );
+      axleMesh.rotation.x = Math.PI / 2;
+      leverGroup.add(axleMesh);
+
+      // 中央上部の赤い水平針（水準器指針）
+      const needleGeo = new THREE.ConeGeometry(0.06, 0.55, 12);
+      const needleMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 });
+      levelNeedleMesh = new THREE.Mesh(needleGeo, needleMat);
+      levelNeedleMesh.position.set(0, 0.44, -0.18);
+      leverGroup.add(levelNeedleMesh);
+
+      // 中央上部の緑色「水平ランプ」
+      const lampHousing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.17, 0.12, 20),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })
+      );
+      lampHousing.position.set(0, 0.24, 0.04);
+      leverGroup.add(lampHousing);
+
+      const lampGeo = new THREE.SphereGeometry(0.13, 20, 16);
+      const lampMat = new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        emissive: 0x000000,
+        roughness: 0.2
+      });
+      levelLampMesh = new THREE.Mesh(lampGeo, lampMat);
+      levelLampMesh.position.set(0, 0.31, 0.04);
+      leverGroup.add(levelLampMesh);
+
+      // 左右 1〜6 の各目盛りフックリングと選択ハイライト
+      const hookMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        metalness: 0.85,
+        roughness: 0.25
+      });
+
+      SLOT_KEYS.forEach(slot => {
+        const x = slot * SLOT_SPACING;
+
+        // 金属フックリング
+        const ringGeo = new THREE.TorusGeometry(0.09, 0.025, 12, 24);
+        const ring = new THREE.Mesh(ringGeo, hookMat.clone());
+        ring.position.set(x, -0.25, 0);
+        ring.userData = { slot: slot };
+        leverGroup.add(ring);
+        slotHookMeshes[slot] = ring;
+
+        // タップ判定を広くするための透明ヒットボックス
+        const hitGeo = new THREE.BoxGeometry(0.72, 1.3, 0.6);
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.position.set(x, -0.1, 0);
+        hitMesh.userData = { slot: slot };
+        leverGroup.add(hitMesh);
+        slotHookMeshes['hit_' + slot] = hitMesh;
+
+        // 選択中の目盛りを示す黄色い発光枠
+        const hlGeo = new THREE.BoxGeometry(0.56, 0.56, 0.32);
+        const hlMat = new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.9
+        });
+        const hlMesh = new THREE.Mesh(hlGeo, hlMat);
+        hlMesh.position.set(x, 0, 0);
+        hlMesh.visible = (slot === state.selectedSlot);
+        leverGroup.add(hlMesh);
+        slotHighlightMeshes[slot] = hlMesh;
+
+        weightMeshesBySlot[slot] = [];
+      });
+    }
+
+    // 3D矢印生成ヘルパー（軸シリンダー＋先端コーン）
+    function create3DArrow(colorHex, isUpward = false) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.22,
+        roughness: 0.3
+      });
+
+      const shaftGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 16);
+      // 原点を矢印の根元にするためシフト
+      shaftGeo.translate(0, isUpward ? 0.5 : -0.5, 0);
+      const shaft = new THREE.Mesh(shaftGeo, mat);
+      shaft.name = 'shaft';
+      group.add(shaft);
+
+      const headGeo = new THREE.ConeGeometry(0.15, 0.32, 16);
+      if (!isUpward) {
+        headGeo.rotateX(Math.PI);
+      }
+      const head = new THREE.Mesh(headGeo, mat);
+      head.name = 'head';
+      group.add(head);
+
+      return group;
+    }
+
+    function update3DArrowLength(arrowGroup, length, isUpward = false) {
+      if (length <= 0.05) {
+        arrowGroup.visible = false;
+        return;
+      }
+      arrowGroup.visible = true;
+      const shaft = arrowGroup.getObjectByName('shaft');
+      const head = arrowGroup.getObjectByName('head');
+      const shaftLen = Math.max(0.1, length - 0.25);
+      shaft.scale.set(1, shaftLen, 1);
+      head.position.set(0, isUpward ? (shaftLen + 0.14) : -(shaftLen + 0.14), 0);
+    }
+
+    function buildForceArrows() {
+      // 1. 支点を押し上げる赤い上向き矢印（中央支柱の手前に表示）
+      fulcrumArrowGroup = create3DArrow(0xef4444, true);
+      fulcrumArrowGroup.scale.set(1.5, 1, 1.5); // 太く強調
+      fulcrumArrowGroup.position.set(0, 1.1, 0.32);
+      fulcrumArrowGroup.visible = false;
+      scene.add(fulcrumArrowGroup);
+
+      // 2. 各目盛りの下向き青い矢印グループ
+      downArrowsGroup = new THREE.Group();
+      scene.add(downArrowsGroup);
+    }
+
+    // =========================================================================
+    // 5. 立体おもり（10g / 20g / 30g / ミステリー「？」）の生成と連結描画
+    // =========================================================================
+    const weightTexturesCache = {};
+
+    function getWeightTexture(weight, isMystery) {
+      const key = isMystery ? 'mystery' : String(weight);
+      if (!weightTexturesCache[key]) {
+        if (isMystery) {
+          weightTexturesCache[key] = createWeightLabelTexture('？', '#7e22ce', '#fef08a');
+        } else if (weight === 10) {
+          weightTexturesCache[key] = createWeightLabelTexture('10g', '#cbd5e1', '#0f172a');
+        } else if (weight === 20) {
+          weightTexturesCache[key] = createWeightLabelTexture('20g', '#fbbf24', '#451a03');
+        } else {
+          weightTexturesCache[key] = createWeightLabelTexture('30g', '#fb923c', '#431407');
+        }
+      }
+      return weightTexturesCache[key];
+    }
+
+    function createSingleWeightMesh(weight, isMystery) {
+      const group = new THREE.Group();
+
+      // 重さに応じたサイズ設定
+      const radius = isMystery ? 0.24 : (weight === 10 ? 0.18 : weight === 20 ? 0.21 : 0.24);
+      const height = isMystery ? 0.44 : (weight === 10 ? 0.30 : weight === 20 ? 0.38 : 0.45);
+
+      const hookMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        metalness: 0.85,
+        roughness: 0.25
+      });
+
+      // 上部フック
+      const topHook = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.016, 10, 20), hookMat);
+      topHook.position.y = -0.05;
+      group.add(topHook);
+
+      // 円柱おもり本体（ミステリーは角張ったミステリーボックス風にもできるが統一感ある六角/円柱）
+      const bodyGeo = isMystery
+        ? new THREE.BoxGeometry(0.42, 0.42, 0.42)
+        : new THREE.CylinderGeometry(radius, radius, height, 24);
+
+      const tex = getWeightTexture(weight, isMystery);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        metalness: isMystery ? 0.25 : 0.65,
+        roughness: isMystery ? 0.35 : 0.28
+      });
+
+      const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+      bodyMesh.position.y = -0.10 - height / 2;
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+      group.add(bodyMesh);
+
+      // 下部連結フック（数珠つなぎ用）
+      const bottomHook = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 10, 20), hookMat);
+      bottomHook.position.y = -0.10 - height - 0.04;
+      group.add(bottomHook);
+
+      const totalStepY = height + 0.14;
+      group.userData = { stepY: totalStepY };
+      return group;
+    }
+
+    // 3D空間上のおもりモデルと矢印を再構築
+    function rebuild3DWeightsAndArrows() {
+      // 既存のおもりメッシュを削除
+      SLOT_KEYS.forEach(slot => {
+        weightMeshesBySlot[slot].forEach(m => leverGroup.remove(m));
+        weightMeshesBySlot[slot] = [];
+      });
+
+      // 既存の下向き矢印を削除
+      while (downArrowsGroup.children.length > 0) {
+        downArrowsGroup.remove(downArrowsGroup.children[0]);
+      }
+
+      // スロットごとに数珠つなぎで配置
+      SLOT_KEYS.forEach(slot => {
+        const list = state.weights[slot];
+        const x = slot * SLOT_SPACING;
+        let currentY = -0.32; // うでのフック下端から開始
+
+        list.forEach(item => {
+          const wMesh = createSingleWeightMesh(item.weight, item.isMystery);
+          wMesh.position.set(x, currentY, 0);
+          leverGroup.add(wMesh);
+          weightMeshesBySlot[slot].push(wMesh);
+          currentY -= wMesh.userData.stepY;
+        });
+
+        // 下向きの青い力ベクトル矢印を生成（おもりがある場合）
+        if (list.length > 0 && state.showArrows) {
+          const slotTotalG = list.reduce((acc, w) => acc + w.weight, 0);
+          const arrowLen = Math.min(2.3, 0.35 + slotTotalG * 0.016);
+          const downArrow = create3DArrow(0x2563eb, false);
+          update3DArrowLength(downArrow, arrowLen, false);
+          // 矢印の位置はアニメーションループ内でうでの傾きに追従させるためローカル座標データを保存
+          downArrow.userData = {
+            localX: x,
+            localY: currentY - 0.05
+          };
+          downArrowsGroup.add(downArrow);
+        }
+      });
+
+      // 支点の上向き赤い矢印を更新
+      const { leftWeight, rightWeight } = calculateMoments();
+      const totalWeight = leftWeight + rightWeight;
+      if (totalWeight > 0 && state.showArrows) {
+        const upLen = Math.min(2.5, 0.4 + totalWeight * 0.011);
+        update3DArrowLength(fulcrumArrowGroup, upLen, true);
+      } else {
+        fulcrumArrowGroup.visible = false;
+      }
+    }
+
+    // =========================================================================
+    // 6. レイキャスター（3D上の目盛りタップ・クリックで直接スロット選択）
+    // =========================================================================
+    function setupRaycasterInteraction(container) {
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downX = 0, downY = 0, downTime = 0;
+
+      container.addEventListener('pointerdown', (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
+        downTime = performance.now();
+      });
+
+      container.addEventListener('pointerup', (e) => {
+        const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        const dt = performance.now() - downTime;
+        // カメラドラッグではなく短いタップ/クリックの場合のみ判定
+        if (dist < 10 && dt < 350) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+          raycaster.setFromCamera(pointer, camera);
+          const hitTargets = SLOT_KEYS.map(k => slotHookMeshes['hit_' + k]);
+          const intersects = raycaster.intersectObjects(hitTargets, false);
+          if (intersects.length > 0) {
+            const clickedSlot = intersects[0].object.userData.slot;
+            selectSlot(clickedSlot);
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. モーメント計算・物理演算・UI同期
+    // =========================================================================
+    function calculateMoments() {
+      let leftMoment = 0;
+      let rightMoment = 0;
+      let leftWeight = 0;
+      let rightWeight = 0;
+      let leftParts = [];
+      let rightParts = [];
+      let hasMystery = false;
+
+      SLOT_KEYS.forEach(slot => {
+        const list = state.weights[slot];
+        if (list.length === 0) return;
+
+        const dist = Math.abs(slot);
+        const sumG = list.reduce((sum, item) => sum + item.weight, 0);
+        const slotHasMystery = list.some(item => item.isMystery);
+        if (slotHasMystery) hasMystery = true;
+
+        const labelG = slotHasMystery ? '？g' : `${sumG}g`;
+
+        if (slot < 0) {
+          leftMoment += dist * sumG;
+          leftWeight += sumG;
+          leftParts.push(`(${dist}×${labelG})`);
+        } else {
+          rightMoment += dist * sumG;
+          rightWeight += sumG;
+          rightParts.push(`(${dist}×${labelG})`);
+        }
+      });
+
+      return {
+        leftMoment,
+        rightMoment,
+        leftWeight,
+        rightWeight,
+        leftParts,
+        rightParts,
+        hasMystery
+      };
+    }
+
+    function updatePhysicsTargetAndUI() {
+      const {
+        leftMoment,
+        rightMoment,
+        leftWeight,
+        rightWeight,
+        leftParts,
+        rightParts,
+        hasMystery
+      } = calculateMoments();
+
+      const totalWeight = leftWeight + rightWeight;
+      const diff = leftMoment - rightMoment; // 正なら左が重い（反時計回り＝+Z回転）、負なら右が重い（時計回り＝-Z回転）
+
+      // 最大傾き角度（ストッパーに当たる角度：約17度 = 0.295 rad）
+      const MAX_ANGLE = 0.295;
+      if (diff === 0) {
+        state.targetAngle = 0;
+      } else {
+        // モーメント差に応じてストッパーまで傾く（わずかな差でもはっきり傾きが分かるように設定）
+        const rawAngle = Math.sign(diff) * Math.min(MAX_ANGLE, 0.14 + Math.abs(diff) * 0.0035);
+        state.targetAngle = rawAngle;
+      }
+
+      // つり合い判定（おもりがあり、左右のモーメントが完全に等しい）
+      const nowBalanced = (totalWeight > 0 && diff === 0);
+      if (nowBalanced && !state.isBalanced) {
+        state.wasBalancedStable = false; // 水平到達時にチャイムを鳴らす準備
+      }
+      state.isBalanced = nowBalanced;
+
+      // 計算パネルの更新
+      document.getElementById('left-weight-sum').textContent = hasMystery && leftParts.some(p => p.includes('？')) ? '？' : leftWeight;
+      document.getElementById('right-weight-sum').textContent = hasMystery && rightParts.some(p => p.includes('？')) ? '？' : rightWeight;
+
+      const leftFormulaEl = document.getElementById('left-formula');
+      const rightFormulaEl = document.getElementById('right-formula');
+
+      if (leftParts.length === 0) {
+        leftFormulaEl.innerHTML = '<span class="text-slate-400">おもりがありません</span>';
+      } else {
+        leftFormulaEl.textContent = leftParts.join(' ＋ ');
+      }
+
+      if (rightParts.length === 0) {
+        rightFormulaEl.innerHTML = '<span class="text-slate-400">おもりがありません</span>';
+      } else {
+        rightFormulaEl.textContent = rightParts.join(' ＋ ');
+      }
+
+      document.getElementById('left-moment').textContent =
+        (hasMystery && leftParts.some(p => p.includes('？'))) ? '？' : leftMoment;
+      document.getElementById('right-moment').textContent =
+        (hasMystery && rightParts.some(p => p.includes('？'))) ? '？' : rightMoment;
+
+      // ステータスバッジ更新
+      const statusPill = document.getElementById('balance-status-pill');
+      if (totalWeight === 0) {
+        statusPill.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+        statusPill.textContent = 'おもりなし';
+      } else if (nowBalanced) {
+        statusPill.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500 text-white shadow-sm';
+        statusPill.innerHTML = '✨ <ruby>水平<rt>すいへい</rt></ruby>つり<ruby>合<rt>あ</rt></ruby>い！';
+      } else if (diff > 0) {
+        statusPill.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800';
+        statusPill.innerHTML = '↙ <ruby>左<rt>ひだり</rt></ruby>にかたむく';
+      } else {
+        statusPill.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800';
+        statusPill.innerHTML = '<ruby>右<rt>みぎ</rt></ruby>にかたむく ↘';
+      }
+
+      // 支点にかかる上向きの力（合計重さ）の更新
+      const displayTotal = hasMystery ? '？' : totalWeight;
+      const displayLeft = (hasMystery && leftParts.some(p => p.includes('？'))) ? '？' : leftWeight;
+      const displayRight = (hasMystery && rightParts.some(p => p.includes('？'))) ? '？' : rightWeight;
+
+      document.getElementById('floating-total-weight').textContent = displayTotal;
+      document.getElementById('floating-weight-breakdown').innerHTML =
+        `(<ruby>左<rt>ひだり</rt></ruby>${displayLeft}g + <ruby>右<rt>みぎ</rt></ruby>${displayRight}g)`;
+
+      document.getElementById('panel-total-weight').textContent = displayTotal;
+      document.getElementById('meter-left-g').textContent = displayLeft;
+      document.getElementById('meter-right-g').textContent = displayRight;
+
+      const barPercent = hasMystery ? 50 : Math.min(100, (totalWeight / 240) * 100);
+      document.getElementById('fulcrum-meter-bar').style.width = `${barPercent}%`;
+
+      // スロットボタンのバッジ更新
+      renderSlotButtons();
+    }
+
+    // =========================================================================
+    // 8. スロット＆おもり操作アクション
+    // =========================================================================
+    function renderSlotButtons() {
+      const container = document.getElementById('slot-buttons-container');
+      container.innerHTML = '';
+
+      // 左6〜1
+      for (let i = -6; i <= -1; i++) {
+        container.appendChild(createSlotButtonElement(i));
+      }
+
+      // 中央支点マーカー
+      const fulcrumBadge = document.createElement('div');
+      fulcrumBadge.className = 'flex-none px-1.5 py-1 rounded-lg bg-red-100 border border-red-300 text-red-700 font-extrabold text-[10px] text-center leading-tight';
+      fulcrumBadge.innerHTML = '▲<br><ruby>支点<rt>してん</rt></ruby>';
+      container.appendChild(fulcrumBadge);
+
+      // 右1〜6
+      for (let i = 1; i <= 6; i++) {
+        container.appendChild(createSlotButtonElement(i));
+      }
+    }
+
+    function createSlotButtonElement(slot) {
+      const isLeft = slot < 0;
+      const dist = Math.abs(slot);
+      const list = state.weights[slot];
+      const isSelected = (state.selectedSlot === slot);
+      const hasMystery = list.some(item => item.isMystery);
+
+      const btn = document.createElement('button');
+      const baseColor = isLeft
+        ? 'bg-blue-50 hover:bg-blue-100 border-blue-300 text-blue-900'
+        : 'bg-orange-50 hover:bg-orange-100 border-orange-300 text-orange-900';
+
+      btn.className = `slot-btn flex-1 min-w-[40px] py-1 px-1 rounded-xl border-2 transition flex flex-col items-center justify-center relative ${baseColor} ${isSelected ? 'active bg-amber-50 border-amber-500' : ''}`;
+      btn.onclick = () => selectSlot(slot);
+
+      const sumG = list.reduce((a, b) => a + b.weight, 0);
+      const weightTag = list.length === 0
+        ? '<span class="text-[9px] text-slate-400">-</span>'
+        : hasMystery
+          ? '<span class="text-[10px] font-extrabold bg-purple-600 text-white px-1 rounded">？</span>'
+          : `<span class="text-[10px] font-extrabold bg-slate-800 text-white px-1 rounded">${sumG}g</span>`;
+
+      btn.innerHTML = `
+        <span class="text-[10px] font-extrabold leading-none">${isLeft ? '左' : '右'}${dist}</span>
+        <div class="mt-0.5 leading-none">${weightTag}</div>
+      `;
+      return btn;
+    }
+
+    function selectSlot(slot) {
+      state.selectedSlot = slot;
+      // 3D上の黄色いハイライト枠を更新
+      SLOT_KEYS.forEach(k => {
+        if (slotHighlightMeshes[k]) {
+          slotHighlightMeshes[k].visible = (k === slot);
+        }
+      });
+      renderSlotButtons();
+    }
+
+    function addWeightToSelected(weight) {
+      const slot = state.selectedSlot;
+      const list = state.weights[slot];
+
+      // クイズモード中はミステリーボックスと同じ側におもりを追加できないようにガイド
+      if (state.quizActive && Math.sign(slot) === Math.sign(state.quizMysterySlot)) {
+        showToast('「？」と<ruby>反対側<rt>はんたいがわ</rt></ruby>のうでにおもりを<ruby>掛<rt>か</rt></ruby>けよう！', 'warn');
+        return;
+      }
+
+      if (list.length >= MAX_STACK) {
+        showToast(`1つの<ruby>目盛<rt>めも</rt></ruby>りには<ruby>最大<rt>さいだい</rt></ruby>${MAX_STACK}<ruby>個<rt>こ</rt></ruby>までつなげられるよ！`, 'warn');
+        return;
+      }
+
+      list.push({ weight: weight, isMystery: false });
+      playAttachSound();
+      rebuild3DWeightsAndArrows();
+      updatePhysicsTargetAndUI();
+    }
+
+    function removeWeightFromSelected() {
+      const slot = state.selectedSlot;
+      const list = state.weights[slot];
+
+      if (list.length === 0) {
+        showToast('この<ruby>目盛<rt>めも</rt></ruby>りにはおもりが<ruby>掛<rt>か</rt></ruby>かっていません', 'info');
+        return;
+      }
+
+      // ミステリーボックス自体は外せないように保護
+      const topItem = list[list.length - 1];
+      if (topItem.isMystery) {
+        showToast('クイズの「？」ボックスははずせないよ！', 'warn');
+        return;
+      }
+
+      list.pop();
+      playRemoveSound();
+      rebuild3DWeightsAndArrows();
+      updatePhysicsTargetAndUI();
+    }
+
+    function resetAllWeights() {
+      if (state.quizActive) {
+        // クイズ中はミステリーボックスだけ残してリセット
+        SLOT_KEYS.forEach(k => {
+          state.weights[k] = state.weights[k].filter(item => item.isMystery);
+        });
+        showToast('じぶんで<ruby>掛<rt>か</rt></ruby>けたおもりをぜんぶはずしたよ！', 'info');
+      } else {
+        SLOT_KEYS.forEach(k => { state.weights[k] = []; });
+        showToast('すべてのおもりをはずしたよ！', 'info');
+      }
+      playRemoveSound();
+      state.wasBalancedStable = false;
+      rebuild3DWeightsAndArrows();
+      updatePhysicsTargetAndUI();
+    }
+
+    // =========================================================================
+    // 9. 表示トグル（計算の数字・力の矢印）
+    // =========================================================================
+    function toggleCalcDisplay() {
+      state.showCalc = !state.showCalc;
+      const btn = document.getElementById('toggle-calc-btn');
+      const content = document.getElementById('calc-panel-content');
+      const notice = document.getElementById('calc-hidden-notice');
+
+      if (state.showCalc) {
+        btn.className = 'bg-sky-100 text-sky-800 border border-sky-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl transition flex items-center gap-1';
+        btn.innerHTML = `<span>👁️</span><span><ruby>計算<rt>けいさん</rt></ruby>の<ruby>数字<rt>すうじ</rt></ruby>: ON</span>`;
+        content.classList.remove('hidden');
+        notice.classList.add('hidden');
+      } else {
+        btn.className = 'bg-slate-200 text-slate-600 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl transition flex items-center gap-1';
+        btn.innerHTML = `<span>🙈</span><span><ruby>計算<rt>けいさん</rt></ruby>の<ruby>数字<rt>すうじ</rt></ruby>: OFF</span>`;
+        content.classList.add('hidden');
+        notice.classList.remove('hidden');
+      }
+    }
+
+    function toggleForceArrows() {
+      state.showArrows = !state.showArrows;
+      const btn = document.getElementById('toggle-arrows-btn');
+      if (state.showArrows) {
+        btn.className = 'bg-indigo-100 text-indigo-800 border border-indigo-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl transition flex items-center gap-1';
+        btn.innerHTML = `<span>⬆️⬇️</span><span><ruby>力<rt>ちから</rt></ruby>の<ruby>矢印<rt>やじるし</rt></ruby>: ON</span>`;
+      } else {
+        btn.className = 'bg-slate-200 text-slate-600 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl transition flex items-center gap-1';
+        btn.innerHTML = `<span>⬆️⬇️</span><span><ruby>力<rt>ちから</rt></ruby>の<ruby>矢印<rt>やじるし</rt></ruby>: OFF</span>`;
+      }
+      rebuild3DWeightsAndArrows();
+    }
+
+    // =========================================================================
+    // 10. 実験記録リスト機能
+    // =========================================================================
+    function recordCurrentExperiment(isManual = false) {
+      const { leftMoment, rightMoment, leftWeight, rightWeight, leftParts, rightParts, hasMystery } = calculateMoments();
+      const totalWeight = leftWeight + rightWeight;
+
+      if (hasMystery) {
+        if (isManual) showToast('クイズ中は<ruby>記録<rt>きろく</rt></ruby>できないよ！', 'warn');
+        return;
+      }
+
+      if (totalWeight === 0) {
+        if (isManual) showToast('おもりを<ruby>掛<rt>か</rt></ruby>けてから<ruby>記録<rt>きろく</rt></ruby>しよう！', 'warn');
+        return;
+      }
+
+      if (leftMoment !== rightMoment) {
+        if (isManual) showToast('<ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>ったときに<ruby>記録<rt>きろく</rt></ruby>できるよ！', 'warn');
+        return;
+      }
+
+      const signature = `${leftParts.join('+')}==${rightParts.join('+')}`;
+      if (!isManual && signature === state.lastRecordedSignature) {
+        return; // 同じ組み合わせの連続自動記録を防止
+      }
+      state.lastRecordedSignature = signature;
+
+      const listEl = document.getElementById('record-list');
+      if (listEl.querySelector('.text-slate-400')) {
+        listEl.innerHTML = '';
+      }
+
+      const itemEl = document.createElement('div');
+      itemEl.className = 'bg-white border border-amber-300 rounded-xl p-2 shadow-sm flex flex-col gap-0.5';
+      itemEl.innerHTML = `
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-extrabold text-emerald-700">✅ つり<ruby>合<rt>あ</rt></ruby>い（<ruby>積<rt>せき</rt></ruby>: ${leftMoment}）</span>
+          <span class="font-bold text-rose-700 bg-rose-50 px-1.5 rounded"><ruby>支点<rt>してん</rt></ruby>: ${totalWeight}g</span>
+        </div>
+        <div class="text-[11px] font-bold text-slate-700">
+          <span class="text-blue-700"><ruby>左<rt>ひだり</rt></ruby>: ${leftParts.join('+')}</span> ＝
+          <span class="text-orange-700"><ruby>右<rt>みぎ</rt></ruby>: ${rightParts.join('+')}</span>
+        </div>
+      `;
+      listEl.prepend(itemEl);
+
+      if (isManual) {
+        showToast('<ruby>実験記録<rt>じっけんきろく</rt></ruby>ノートに<ruby>保存<rt>ほぞん</rt></ruby>したよ！', 'success');
+      }
+    }
+
+    function clearRecords() {
+      state.lastRecordedSignature = '';
+      document.getElementById('record-list').innerHTML = `
+        <div class="text-center text-slate-400 py-3 font-medium">
+          <ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>うと<ruby>自動<rt>じどう</rt></ruby>で<ruby>記録<rt>きろく</rt></ruby>されるよ！
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. ミステリークイズモード（なぞのおもり当てクイズ）
+    // =========================================================================
+    // 反対側の目盛り（1〜6）と10g/20g/30gの組み合わせ（最大4個）で必ずつり合わせ可能な問題リストを生成
+    function generateValidQuizProblem() {
+      // 反対側で作れるモーメントの集合を事前に列挙
+      const solvableMoments = new Set();
+      // 単一スロットまたは複数スロットで現実的に児童が作りやすいモーメント（10〜360の範囲で10の倍数）
+      // 1つの目盛り(1〜6) × (10〜120g) で作れる値なら確実に解ける
+      for (let d = 1; d <= 6; d++) {
+        for (let g = 10; g <= 120; g += 10) {
+          // gが10,20,30の最大4個で作れる重さかチェック
+          if (g <= 120 && g !== 110) {
+            solvableMoments.add(d * g);
+          }
+        }
+      }
+
+      const candidateWeights = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120];
+      const validPairs = [];
+
+      for (let slot of SLOT_KEYS) {
+        const dist = Math.abs(slot);
+        for (let w of candidateWeights) {
+          const moment = dist * w;
+          if (solvableMoments.has(moment)) {
+            validPairs.push({ slot, weight: w });
+          }
+        }
+      }
+
+      const chosen = validPairs[Math.floor(Math.random() * validPairs.length)];
+      return chosen;
+    }
+
+    function startQuizMode() {
+      SLOT_KEYS.forEach(k => { state.weights[k] = []; });
+
+      const problem = generateValidQuizProblem();
+      state.quizActive = true;
+      state.quizMysterySlot = problem.slot;
+      state.quizMysteryWeight = problem.weight;
+      state.wasBalancedStable = false;
+
+      // ミステリーボックスを配置
+      state.weights[problem.slot].push({
+        weight: problem.weight,
+        isMystery: true
+      });
+
+      // 反対側の目盛り「3」を初期選択状態にする
+      selectSlot(problem.slot < 0 ? 3 : -3);
+
+      document.getElementById('quiz-banner').classList.remove('hidden');
+      document.getElementById('quiz-answer-select').value = '';
+
+      rebuild3DWeightsAndArrows();
+      updatePhysicsTargetAndUI();
+      showToast('❓ ミステリークイズ<ruby>開始<rt>かいし</rt></ruby>！「？」の<ruby>重<rt>おも</rt></ruby>さを<ruby>当<rt>あ</rt></ruby>てよう！', 'info');
+    }
+
+    function exitQuizMode() {
+      state.quizActive = false;
+      state.quizMysteryWeight = 0;
+      state.quizMysterySlot = 0;
+      document.getElementById('quiz-banner').classList.add('hidden');
+      SLOT_KEYS.forEach(k => { state.weights[k] = []; });
+      rebuild3DWeightsAndArrows();
+      updatePhysicsTargetAndUI();
+    }
+
+    function checkQuizAnswer() {
+      const selectEl = document.getElementById('quiz-answer-select');
+      const userGuess = parseInt(selectEl.value, 10);
+
+      if (!userGuess) {
+        showToast('プルダウンから「？」の<ruby>重<rt>おも</rt></ruby>さをえらんでね！', 'warn');
+        return;
+      }
+
+      const { leftMoment, rightMoment } = calculateMoments();
+      const dist = Math.abs(state.quizMysterySlot);
+      const sideLabel = state.quizMysterySlot < 0 ? '左' : '右';
+      const oppMoment = state.quizMysterySlot < 0 ? rightMoment : leftMoment;
+
+      const modal = document.getElementById('quiz-result-modal');
+      const iconEl = document.getElementById('quiz-result-icon');
+      const titleEl = document.getElementById('quiz-result-title');
+      const descEl = document.getElementById('quiz-result-desc');
+
+      if (userGuess === state.quizMysteryWeight) {
+        state.quizStreak += 1;
+        document.getElementById('quiz-streak').textContent = state.quizStreak;
+        playBalanceChime();
+
+        iconEl.textContent = '🎉';
+        titleEl.innerHTML = `<ruby>大正解<rt>だいせいかい</rt></ruby>！「？」は ${state.quizMysteryWeight}g でした！`;
+        descEl.innerHTML = `
+          <ruby>${sideLabel}<rt>${sideLabel === '左' ? 'ひだり' : 'みぎ'}</rt></ruby>のきょり <strong>${dist}</strong> × <strong>${state.quizMysteryWeight}g</strong> ＝ <strong>${dist * state.quizMysteryWeight}</strong>！<br>
+          てこが<ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>うきまりをバッチリ<ruby>使<rt>つか</rt></ruby>えたね！
+        `;
+      } else {
+        state.quizStreak = 0;
+        document.getElementById('quiz-streak').textContent = '0';
+        playWrongSound();
+
+        iconEl.textContent = '🤔';
+        titleEl.innerHTML = `おしい！もう<ruby>一度<rt>いちど</rt></ruby>かんがえてみよう`;
+        if (leftMoment !== rightMoment) {
+          descEl.innerHTML = `
+            まだてこが<ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>っていないよ！<br>
+            まずは<ruby>反対側<rt>はんたいがわ</rt></ruby>におもりを<ruby>掛<rt>か</rt></ruby>けて、<strong><ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>う状態</strong>をつくろう！
+          `;
+        } else {
+          descEl.innerHTML = `
+            てこは<ruby>水平<rt>すいへい</rt></ruby>につり<ruby>合<rt>あ</rt></ruby>っているよ！<br>
+            <ruby>反対側<rt>はんたいがわ</rt></ruby>の「きょり×<ruby>重<rt>おも</rt></ruby>さ」の<ruby>合計<rt>ごうけい</rt></ruby>は <strong>${oppMoment}</strong> だから、<br>
+            きょり <strong>${dist}</strong> ×「？」＝ <strong>${oppMoment}</strong> になる<ruby>重<rt>おも</rt></ruby>さを<ruby>計算<rt>けいさん</rt></ruby>してみよう！
+          `;
+        }
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeQuizResultModal(nextQuestion) {
+      document.getElementById('quiz-result-modal').classList.add('hidden');
+      if (nextQuestion) {
+        startQuizMode();
+      }
+    }
+
+    // =========================================================================
+    // 12. カメラ視点プリセット＆「まとめ」モーダル
+    // =========================================================================
+    let cameraAnim = null;
+
+    function setCameraPreset(preset) {
+      // ボタンのアクティブ見た目更新
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        b.className = 'cam-btn text-white hover:bg-white/20 font-bold text-xs px-2.5 py-1.5 rounded-lg transition whitespace-nowrap';
+      });
+      const activeBtn = document.getElementById('cam-' + preset);
+      if (activeBtn) {
+        activeBtn.className = 'cam-btn bg-white text-blue-700 font-bold text-xs px-2.5 py-1.5 rounded-lg shadow-sm transition whitespace-nowrap';
+      }
+
+      let targetPos, targetLook;
+      if (preset === 'default') {
+        targetPos = new THREE.Vector3(0, 5.2, 13.5);
+        targetLook = new THREE.Vector3(0, 2.7, 0);
+      } else if (preset === 'front') {
+        targetPos = new THREE.Vector3(0, 3.6, 13.0);
+        targetLook = new THREE.Vector3(0, 3.2, 0);
+      } else if (preset === 'fulcrum') {
+        targetPos = new THREE.Vector3(1.8, 3.6, 6.2);
+        targetLook = new THREE.Vector3(0, 2.7, 0);
+      } else if (preset === 'weights') {
+        const slotX = state.selectedSlot * SLOT_SPACING;
+        targetPos = new THREE.Vector3(slotX * 0.85, 2.8, 6.8);
+        targetLook = new THREE.Vector3(slotX * 0.85, 2.3, 0);
+      }
+
+      cameraAnim = {
+        startPos: camera.position.clone(),
+        endPos: targetPos,
+        startLook: controls.target.clone(),
+        endLook: targetLook,
+        progress: 0
+      };
+    }
+
+    function openSummaryModal() {
+      document.getElementById('summary-modal').classList.remove('hidden');
+    }
+
+    function closeSummaryModal() {
+      document.getElementById('summary-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 13. メインアニメーションループ（バネ・ダンパー減衰振動＆水準器更新）
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // 1. カメラ補間アニメーション
+      if (cameraAnim) {
+        cameraAnim.progress += dt * 3.2;
+        const t = Math.min(1, cameraAnim.progress);
+        const ease = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(cameraAnim.startPos, cameraAnim.endPos, ease);
+        controls.target.lerpVectors(cameraAnim.startLook, cameraAnim.endLook, ease);
+        if (t >= 1) cameraAnim = null;
+      }
+
+      // 2. てこの物理演算（自然な減衰振動＋ストッパー衝突反発）
+      const stiffness = 28.0; // バネ定数（復元力）
+      const damping = 4.2;    // 減衰係数（ユラユラ収束）
+      const accel = -stiffness * (state.angle - state.targetAngle) - damping * state.angularVelocity;
+      state.angularVelocity += accel * dt;
+      state.angle += state.angularVelocity * dt;
+
+      // ストッパー角度制限（±0.295 rad）で軽くバウンドして止まる
+      const MAX_ANGLE = 0.295;
+      if (state.angle > MAX_ANGLE) {
+        state.angle = MAX_ANGLE;
+        if (state.angularVelocity > 0) state.angularVelocity *= -0.32;
+      } else if (state.angle < -MAX_ANGLE) {
+        state.angle = -MAX_ANGLE;
+        if (state.angularVelocity < 0) state.angularVelocity *= -0.32;
+      }
+
+      // てこのうでグループに回転を適用
+      if (leverGroup) {
+        leverGroup.rotation.z = state.angle;
+      }
+
+      // 3. 下向き青い力ベクトル矢印を「常に真下（ワールドY軸負方向）」を向いたままうでの位置に追従させる
+      if (downArrowsGroup && leverGroup) {
+        const cosA = Math.cos(state.angle);
+        const sinA = Math.sin(state.angle);
+        downArrowsGroup.children.forEach(arrow => {
+          const lx = arrow.userData.localX;
+          const ly = arrow.userData.localY;
+          // 回転行列でローカル座標からワールド座標を計算
+          const wx = lx * cosA - ly * sinA;
+          const wy = FULCRUM_Y + (lx * sinA + ly * cosA);
+          arrow.position.set(wx, wy, 0);
+        });
+      }
+
+      // 4. 水平ランプ＆達成バナー＆チャイム判定
+      const isCurrentlyLevel = state.isBalanced && Math.abs(state.angle) < 0.015 && Math.abs(state.angularVelocity) < 0.06;
+      const banner = document.getElementById('balance-banner');
+
+      if (isCurrentlyLevel) {
+        if (levelLampMesh) {
+          levelLampMesh.material.color.setHex(0x22c55e);
+          levelLampMesh.material.emissive.setHex(0x16a34a);
+          levelLampMesh.material.emissiveIntensity = 1.2;
+        }
+        if (!state.wasBalancedStable) {
+          state.wasBalancedStable = true;
+          playBalanceChime();
+          banner.classList.remove('hidden');
+          banner.classList.add('balance-banner-show');
+          // クイズ中でなければ自動記録
+          if (!state.quizActive) {
+            recordCurrentExperiment(false);
+          }
+        }
+      } else {
+        if (levelLampMesh) {
+          levelLampMesh.material.color.setHex(0x475569);
+          levelLampMesh.material.emissive.setHex(0x000000);
+          levelLampMesh.material.emissiveIntensity = 0;
+        }
+        if (!state.isBalanced) {
+          banner.classList.add('hidden');
+          banner.classList.remove('balance-banner-show');
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('canvas-container');
+      if (!container || !renderer || !camera) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    // =========================================================================
+    // 14. 初期化エントリーポイント
+    // =========================================================================
+    window.onload = function () {
+      initThreeJS();
+
+      // 初期状態として児童がすぐ触って理解できるよう、左3に20g・右2に30gを掛けた水平例をセット
+      state.weights[-3] = [{ weight: 20, isMystery: false }];
+      state.weights[2] = [{ weight: 30, isMystery: false }];
+      state.wasBalancedStable = true; // 起動直後にいきなりチャイムが鳴らないよう制御
+
+      rebuild3DWeightsAndArrows();
+      updatePhysicsTargetAndUI();
+      selectSlot(-3);
+
+      // 初期状態が水平であることをバナーで表示
+      const banner = document.getElementById('balance-banner');
+      banner.classList.remove('hidden');
+
+      animate();
+    };
+  </script>
+</body>
+</html>
